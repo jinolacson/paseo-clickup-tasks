@@ -3,6 +3,11 @@
   "name": "ClickUp Tasks",
   "description": "Browse the open tasks and comments of one ClickUp list from the Paseo sidebar.",
   "icon": "assets/icon.png",
+  "media": [
+    "assets/screenshot-tasks.png",
+    "assets/screenshot-detail.png",
+    "assets/screenshot-setup.png"
+  ],
   "requirements": {
     "paseo": ">=0.20.0"
   }
