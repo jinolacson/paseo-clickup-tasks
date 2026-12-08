@@ -1,0 +1,9 @@
+{
+  "id": "clickup-tasks",
+  "name": "ClickUp Tasks",
+  "description": "Browse the open tasks and comments of one ClickUp list from the Paseo sidebar.",
+  "icon": "assets/icon.png",
+  "requirements": {
+    "paseo": ">=0.20.0"
+  }
+}

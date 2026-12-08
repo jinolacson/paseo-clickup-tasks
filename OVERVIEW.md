@@ -1,0 +1,30 @@
+ClickUp Tasks adds a sidebar screen to Paseo that shows the open tasks of one ClickUp list, with each task's description and comments. It is an independent plugin and is not affiliated with ClickUp.
+
+## How it works
+
+The plugin's server side calls the ClickUp API v2 with your personal API token. The client side shows the results as a dashboard of task cards and a detail view. Loaded tasks and comments are cached in memory, so moving between Paseo screens does not reload them. Use Refresh to fetch the list again.
+
+## Setup
+
+1. Open ClickUp Tasks in the sidebar.
+2. Paste your ClickUp personal API token (ClickUp avatar, Settings, Apps) and select Connect.
+3. Choose a list from the workspaces you can access.
+4. Choose which statuses to show. The status names come from the selected list.
+5. Select Save. The dashboard opens.
+
+Change the list or statuses at any time with the settings button on the dashboard. Requires Paseo 0.20.0 or later.
+
+## Capabilities and limitations
+
+- Read-only: the plugin never creates, edits or deletes ClickUp data.
+- Shows open tasks only, including subtasks, from a single list.
+- Task detail shows description, status, priority, due date, assignees and comments. Comments appear as plain text.
+- Loading stops after 50 pages of 100 tasks.
+- The status filter only hides tasks in the plugin; it does not change anything in ClickUp.
+
+## Data and credentials
+
+- Network requests go only to `api.clickup.com`.
+- The token is stored unencrypted in Paseo's plugin settings on the daemon host, under `~/.paseo/plugin-settings/clickup-tasks`. Anyone with access to that folder can read it, and the plugin's client code can read it too. Use a token you can revoke.
+- As a fallback, the server reads the `CLICKUP_TOKEN` environment variable when no token is saved.
+- Task and comment content is shown in the Paseo interface only. The plugin does not send it to agent providers or any other service.

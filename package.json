@@ -1,0 +1,32 @@
+{
+  "name": "paseo-clickup-tasks",
+  "version": "1.0.0",
+  "type": "module",
+  "scripts": {
+    "typecheck": "tsc --noEmit"
+  },
+  "devDependencies": {
+    "@getpaseo/plugin": "0.20.2",
+    "@types/node": "^22.0.0",
+    "@types/react": "^19.3.3",
+    "react-native": "^0.86.3",
+    "typescript": "^5.7.0",
+    "zod": "4.4.3"
+  },
+  "description": "Browse the open tasks and comments of one ClickUp list from the Paseo sidebar.",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/jinolacson/paseo-clickup-tasks.git"
+  },
+  "files": [
+    "paseo-plugin.json",
+    "OVERVIEW.md",
+    "assets",
+    "client",
+    "server",
+    "shared",
+    "index.client.tsx",
+    "index.server.ts"
+  ]
+}
