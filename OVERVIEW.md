@@ -18,13 +18,13 @@ Change the list or statuses at any time with the settings button on the dashboar
 
 - Read-only: the plugin never creates, edits or deletes ClickUp data.
 - Shows open tasks only, including subtasks, from a single list.
-- Task detail shows description, status, priority, due date, assignees and comments. Comments appear as plain text.
+- Task detail shows description, status, priority, due date, assignees and comments. Comments keep their formatting, and images and videos in descriptions and comments can be viewed in the plugin (videos up to 40 MB).
 - Loading stops after 50 pages of 100 tasks.
 - The status filter only hides tasks in the plugin; it does not change anything in ClickUp.
 
 ## Data and credentials
 
-- Network requests go only to `api.clickup.com`.
+- Network requests go only to `api.clickup.com` and, for images and videos, ClickUp-owned hosts (`clickup.com` and `clickup-attachments.com`). The token is sent to those hosts only.
 - The token is stored unencrypted in Paseo's plugin settings on the daemon host, under `~/.paseo/plugin-settings/clickup-tasks`. Anyone with access to that folder can read it, and the plugin's client code can read it too. Use a token you can revoke.
 - As a fallback, the server reads the `CLICKUP_TOKEN` environment variable when no token is saved.
 - Task and comment content is shown in the Paseo interface only. The plugin does not send it to agent providers or any other service.

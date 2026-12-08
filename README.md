@@ -48,6 +48,8 @@ Use **⚙ Change list** in the dashboard header to replace the token, pick anoth
 - Statuses you hide in setup are left out of the dashboard. The choice is saved per host and applies instantly, without reloading tasks. By default every status is shown.
 - Search and status/priority filters run locally over the loaded tasks.
 - Task details show a rendered Markdown description, assignees, due date, a link to ClickUp, and the task's comments (up to about 200, oldest first).
+- Images in descriptions and comments are shown inline. Video recordings (`.webm`, `.mp4`, `.mov`) get a **Play** button and open in a built-in player, up to 40 MB.
+- Comments keep their formatting: bold, italic, links, headings, lists, quotes, and ClickUp's coloured banner boxes with their emoji. Text colours are not applied. Attachments in comments appear as links, with images and videos shown inline.
 - Tasks, filters, the open task and viewed comments are cached in memory, so switching to another screen and back does not reload. **↻ Refresh** reloads on demand, and the cache resets when Paseo restarts or the window reloads.
 
 If the list has more than 5,000 open tasks, increase `maxPages` in `loadTasks` in `client/tasks.tsx`.
@@ -55,7 +57,7 @@ If the list has more than 5,000 open tasks, increase `maxPages` in `loadTasks` i
 ## Security
 
 - The token is stored in plain text in Paseo's host-scoped plugin settings on the daemon machine. It is not encrypted. The UI never displays it after saving.
-- The server reads it to call ClickUp. The plugin's own client code can also read the settings, because Paseo's settings API exposes them to the plugin's client bundle.
+- The server reads it to call ClickUp. To show images and videos, it also downloads files from `clickup.com` and `clickup-attachments.com` hosts and sends the token to those hosts only. It refuses any other host. The plugin's own client code can also read the settings, because Paseo's settings API exposes them to the plugin's client bundle.
 - As a fallback when no token is saved, the server uses the `CLICKUP_TOKEN` environment variable of the daemon process.
 - Never put the token in `paseo-plugin.json`, `package.json`, or source files, and never paste it into chat or logs.
 - Paseo plugins are trusted, unsandboxed code. Review this source before installing it.
@@ -71,4 +73,5 @@ paseo plugin reload clickup-tasks
 - **`Plugins are globally disabled`:** add `"pluginsEnabled": true` to `~/.paseo/config.json`, then run `paseo reload`.
 - **`ClickUp token is not set`:** open ⚙ and save your token.
 - **401/403 from ClickUp:** the token is invalid or lacks access. The token is sent as the `Authorization` header without a `Bearer` prefix, as ClickUp personal tokens require.
+- **Image or video fails to load:** the message lists what ClickUp answered. ClickUp attachment hosts may reject some tokens, and videos over 40 MB (images over 8 MB) are refused. Use the link to open the file in your browser instead.
 - **UI looks outdated:** reload the plugin, then press Cmd+R in Paseo.

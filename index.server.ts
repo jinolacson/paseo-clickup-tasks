@@ -1,6 +1,6 @@
 import type { PluginServerContext } from "@getpaseo/plugin/server";
-import { listComments, listLists, listStatuses, listTasks } from "./server/clickup";
-import { clickUpSettings, listCommentsRpc, listListsRpc, listStatusesRpc, listTasksRpc } from "./shared/clickup";
+import { fetchMedia, listComments, listLists, listStatuses, listTasks } from "./server/clickup";
+import { clickUpSettings, fetchMediaRpc, listCommentsRpc, listListsRpc, listStatusesRpc, listTasksRpc } from "./shared/clickup";
 
 export default function contribute(server: PluginServerContext) {
   const settings = server.registerSettings(clickUpSettings);
@@ -8,5 +8,6 @@ export default function contribute(server: PluginServerContext) {
   server.handle(listListsRpc, () => listLists(settings));
   server.handle(listStatusesRpc, (input) => listStatuses(input, settings));
   server.handle(listCommentsRpc, (input) => listComments(input, settings));
+  server.handle(fetchMediaRpc, (input) => fetchMedia(input, settings));
   return () => {};
 }

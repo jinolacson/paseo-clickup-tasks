@@ -1,9 +1,9 @@
 import { useRpc, useSettings, type PluginScreenProps } from "@getpaseo/plugin/client";
-import { ExternalLink, Markdown } from "@getpaseo/plugin/client/ui";
+import { ExternalLink, HtmlFrame, Markdown } from "@getpaseo/plugin/client/ui";
 import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import { Pressable, ScrollView, Text, TextInput, View } from "react-native";
 import {
-  clickUpSettings, listCommentsRpc, listListsRpc, listStatusesRpc, listTasksRpc,
+  clickUpSettings, fetchMediaRpc, listCommentsRpc, listListsRpc, listStatusesRpc, listTasksRpc,
   type ClickUpComment, type ClickUpList, type ClickUpStatus, type ClickUpTask,
 } from "../shared/clickup";
 
@@ -33,6 +33,161 @@ function plainText(markdown: string) {
     .trim();
 }
 
+type DescriptionImage = { alt: string; url: string };
+
+// Paseo's Markdown component does not load images, so they are pulled out, fetched by the daemon and shown in an HtmlFrame.
+function extractImages(markdown: string) {
+  const images: DescriptionImage[] = [];
+  const text = markdown.replace(/!\[([^\]]*)\]\(\s*<?([^\s)>]+)>?(?:\s+"[^"]*")?\s*\)/g, (match, alt: string, url: string) => {
+    if (!/^https:\/\//i.test(url)) return match;
+    images.push({ alt, url });
+    return "";
+  });
+  return { text, images };
+}
+
+function escapeHtml(value: string) {
+  return value.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+}
+
+type LoadedImage = { alt: string; dataUrl?: string; error?: string };
+const imageCache = new Map<string, string>();
+
+function DescriptionImages({ images }: { images: DescriptionImage[] }) {
+  const fetchMedia = useRpc(fetchMediaRpc);
+  const [loaded, setLoaded] = useState<LoadedImage[] | null>(null);
+  const imagesKey = images.map((image) => image.url).join("\n");
+
+  useEffect(() => {
+    let cancelled = false;
+    setLoaded(null);
+    Promise.all(
+      images.map(async (image): Promise<LoadedImage> => {
+        const cached = imageCache.get(image.url);
+        if (cached) return { alt: image.alt, dataUrl: cached };
+        try {
+          const { dataUrl } = await fetchMedia({ url: image.url });
+          imageCache.set(image.url, dataUrl);
+          return { alt: image.alt, dataUrl };
+        } catch (err) {
+          return { alt: image.alt, error: err instanceof Error ? err.message : "Unable to load image." };
+        }
+      })
+    ).then((result) => !cancelled && setLoaded(result));
+    return () => {
+      cancelled = true;
+    };
+  }, [imagesKey]);
+
+  const html = useMemo(() => {
+    const tags = (loaded ?? [])
+      .map((image) =>
+        image.dataUrl
+          ? `<img src="${image.dataUrl}" alt="${escapeHtml(image.alt || "image")}">`
+          : `<div class="err">Image failed to load${image.alt ? `: ${escapeHtml(image.alt)}` : ""} (${escapeHtml(image.error ?? "")})</div>`
+      )
+      .join("");
+    const style =
+      "body{margin:0;display:flex;flex-direction:column;gap:12px;font:13px system-ui,sans-serif;color:#94a3b8}" +
+      "img{max-width:100%;height:auto;border-radius:8px;align-self:flex-start}" +
+      ".err{padding:10px 12px;border:1px dashed #94a3b8;border-radius:8px}";
+    return `<style>${style}</style>${tags}`;
+  }, [loaded]);
+
+  if (!loaded) return <Text style={{ opacity: 0.6 }}>Loading images…</Text>;
+  return <HtmlFrame html={html} autoHeight={{ min: 40, max: 4000 }} />;
+}
+
+type VideoLink = { title: string; url: string };
+
+const VIDEO_URL = /https:\/\/[^\s)<>\]?]*\.(?:webm|mp4|mov)(?:\?[^\s)<>\]]*)?/gi;
+
+function videoTitle(url: string) {
+  try {
+    const parsed = new URL(url);
+    return decodeURIComponent(parsed.searchParams.get("filename") || parsed.pathname.split("/").pop() || "recording");
+  } catch {
+    return "recording";
+  }
+}
+
+// Video links (bare, <autolinks> or [text](url)) become one short labelled link, and each video also gets a player below the text.
+function extractVideos(markdown: string) {
+  const videos: VideoLink[] = [];
+  const label = (url: string) => {
+    if (!videos.some((video) => video.url === url)) videos.push({ title: videoTitle(url), url });
+    return `[▶ ${videoTitle(url)}](${url})`;
+  };
+  const urlPattern = VIDEO_URL.source;
+  const linked = new RegExp(`\\[[^\\]]*\\]\\((${urlPattern})\\)`, "gi");
+  const bare = new RegExp(`<?(${urlPattern})>?`, "gi");
+  const withoutLinks = markdown.replace(linked, (_match, url: string) => label(url));
+  const text = withoutLinks.replace(bare, (match, url: string, offset: number) =>
+    withoutLinks.slice(Math.max(0, offset - 2), offset) === "](" ? match : label(url)
+  );
+  return { text, videos };
+}
+
+function VideoPlayers({ videos }: { videos: VideoLink[] }) {
+  const fetchMedia = useRpc(fetchMediaRpc);
+  const [state, setState] = useState<Record<string, { status: "loading" | "ready" | "error"; dataUrl?: string; error?: string }>>({});
+
+  const play = (video: VideoLink) => {
+    setState((current) => ({ ...current, [video.url]: { status: "loading" } }));
+    fetchMedia({ url: video.url })
+      .then(({ dataUrl }) => setState((current) => ({ ...current, [video.url]: { status: "ready", dataUrl } })))
+      .catch((err) =>
+        setState((current) => ({
+          ...current,
+          [video.url]: { status: "error", error: err instanceof Error ? err.message : "Unable to load video." },
+        }))
+      );
+  };
+
+  return (
+    <View style={{ gap: 10 }}>
+      {videos.map((video) => {
+        const item = state[video.url];
+        return (
+          <View key={video.url} style={{ gap: 6 }}>
+            {item?.status === "ready" ? (
+              <HtmlFrame
+                html={`<style>body{margin:0}video{width:100%;max-height:480px;border-radius:8px;background:#000}</style><video controls autoplay src="${item.dataUrl}"></video>`}
+                autoHeight={{ min: 120, max: 520 }}
+              />
+            ) : (
+              <Pressable
+                onPress={() => item?.status !== "loading" && play(video)}
+                style={{ alignSelf: "flex-start", paddingHorizontal: 12, paddingVertical: 8, borderRadius: 999, borderWidth: 1, borderColor: "#94a3b8" }}
+              >
+                <Text style={{ color: "#94a3b8", fontSize: 12, fontWeight: "600" }}>
+                  {item?.status === "loading" ? "Loading video…" : `▶ Play ${video.title}`}
+                </Text>
+              </Pressable>
+            )}
+            {item?.status === "error" ? <Text style={{ color: "#ef4444", fontSize: 12 }}>{item.error}</Text> : null}
+          </View>
+        );
+      })}
+    </View>
+  );
+}
+
+function DescriptionBody({ description }: { description: string }) {
+  const { text, images, videos } = useMemo(() => {
+    const withoutImages = extractImages(description);
+    const withVideos = extractVideos(withoutImages.text);
+    return { text: withVideos.text, images: withoutImages.images, videos: withVideos.videos };
+  }, [description]);
+  return (
+    <View style={{ gap: 12 }}>
+      {text.trim() ? <Markdown>{text}</Markdown> : null}
+      {images.length > 0 ? <DescriptionImages images={images} /> : null}
+      {videos.length > 0 ? <VideoPlayers videos={videos} /> : null}
+    </View>
+  );
+}
+
 function formatDue(dueDate: string | null) {
   if (!dueDate) return null;
   return new Date(Number(dueDate)).toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" });
@@ -55,6 +210,33 @@ function Badge({ label, color, dot }: { label: string; color: string; dot?: bool
 function formatDateTime(date: string | null) {
   if (!date) return "";
   return new Date(Number(date)).toLocaleString(undefined, { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
+}
+
+const BANNER_COLORS: Record<string, string> = {
+  green: "#22c55e", blue: "#3b82f6", red: "#ef4444", yellow: "#eab308", orange: "#f97316",
+  purple: "#a855f7", pink: "#ec4899", gray: "#94a3b8", grey: "#94a3b8",
+};
+
+function CommentBody({ body }: { body: ClickUpComment["body"] }) {
+  return (
+    <View style={{ gap: 8 }}>
+      {body.map((part, index) => {
+        if (part.kind === "markdown") return <Markdown key={index}>{part.text}</Markdown>;
+        const color = BANNER_COLORS[part.color ?? ""] ?? BANNER_COLORS.blue;
+        return (
+          <View
+            key={index}
+            style={{ flexDirection: "row", alignItems: "flex-start", gap: 10, padding: 12, borderRadius: 10, backgroundColor: `${color}26` }}
+          >
+            {part.emoji ? <Text style={{ fontSize: 18 }}>{part.emoji}</Text> : null}
+            <View style={{ flex: 1 }}>
+              <Markdown>{part.text}</Markdown>
+            </View>
+          </View>
+        );
+      })}
+    </View>
+  );
 }
 
 function Comments({ taskId, theme }: { taskId: string; theme: PluginScreenProps["theme"] }) {
@@ -113,9 +295,28 @@ function Comments({ taskId, theme }: { taskId: string; theme: PluginScreenProps[
               <Text style={{ color: colors.foregroundMuted, fontSize: 11 }}>{formatDateTime(comment.date)}</Text>
               {comment.resolved ? <Badge label="Resolved" color="#22c55e" /> : null}
             </View>
-            <Text selectable style={{ color: colors.foreground, fontSize: 14, lineHeight: 21 }}>
-              {comment.text || "(no text)"}
-            </Text>
+            {comment.body.length > 0 ? (
+              <CommentBody body={comment.body} />
+            ) : (
+              <Text selectable style={{ color: colors.foreground, fontSize: 14, lineHeight: 21 }}>
+                {comment.text || (comment.attachments.length ? "" : "(no text)")}
+              </Text>
+            )}
+            {comment.attachments.some((attachment) => attachment.kind === "image") ? (
+              <DescriptionImages
+                images={comment.attachments.filter((attachment) => attachment.kind === "image").map((attachment) => ({ alt: attachment.title, url: attachment.url }))}
+              />
+            ) : null}
+            {comment.attachments.some((attachment) => attachment.kind === "video") ? (
+              <VideoPlayers
+                videos={comment.attachments.filter((attachment) => attachment.kind === "video").map((attachment) => ({ title: attachment.title, url: attachment.url }))}
+              />
+            ) : null}
+            {comment.attachments.map((attachment) => (
+              <ExternalLink key={attachment.url} href={attachment.url}>
+                {`${attachment.kind === "video" ? "▶" : attachment.kind === "image" ? "🖼" : "📎"} ${attachment.title} ↗`}
+              </ExternalLink>
+            ))}
           </View>
         </View>
       ))}
@@ -618,7 +819,7 @@ export function TasksScreen({ theme }: PluginScreenProps) {
           >
             <Text style={{ color: muted, fontSize: 10, fontWeight: "700", letterSpacing: 1 }}>DESCRIPTION</Text>
             {selected.description ? (
-              <Markdown>{selected.description}</Markdown>
+              <DescriptionBody description={selected.description} />
             ) : (
               <Text style={{ color: muted, fontStyle: "italic" }}>No description provided.</Text>
             )}

@@ -54,6 +54,10 @@ export const clickUpCommentSchema = z.object({
   author: z.string(),
   date: z.string().nullable(),
   resolved: z.boolean(),
+  attachments: z.array(z.object({ title: z.string(), url: z.string(), kind: z.string() })).default([]),
+  body: z
+    .array(z.object({ kind: z.enum(["markdown", "banner"]), text: z.string(), color: z.string().optional(), emoji: z.string().optional() }))
+    .default([]),
 });
 export type ClickUpComment = z.infer<typeof clickUpCommentSchema>;
 
@@ -70,4 +74,10 @@ export const listStatusesRpc = defineRpc({
   name: "clickup.statuses.list",
   input: z.object({ listId: z.string() }),
   output: z.object({ statuses: z.array(clickUpStatusSchema) }),
+});
+
+export const fetchMediaRpc = defineRpc({
+  name: "clickup.media.fetch",
+  input: z.object({ url: z.string() }),
+  output: z.object({ dataUrl: z.string() }),
 });
