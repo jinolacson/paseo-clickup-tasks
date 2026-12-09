@@ -16,11 +16,11 @@ Change the list or statuses at any time with the settings button on the dashboar
 
 ## Capabilities and limitations
 
-- Read-only: the plugin never creates, edits or deletes ClickUp data.
+- The only change the plugin makes in ClickUp is a task's status, when you pick a new one in the task detail. It never creates or deletes tasks or comments and never edits anything else.
 - Shows open tasks only, including subtasks, from a single list.
 - Task detail shows description, status, priority, due date, assignees and comments. Comments keep their formatting, and images and videos in descriptions and comments can be viewed in the plugin (videos up to 40 MB).
 - Loading stops after 50 pages of 100 tasks.
-- The status filter only hides tasks in the plugin; it does not change anything in ClickUp.
+- The dashboard status filter only hides tasks in the plugin; it does not change anything in ClickUp.
 
 ## Data and credentials
 

@@ -3,7 +3,7 @@ import { ExternalLink, HtmlFrame, Markdown } from "@getpaseo/plugin/client/ui";
 import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import { Pressable, ScrollView, Text, TextInput, View } from "react-native";
 import {
-  clickUpSettings, fetchMediaRpc, listCommentsRpc, listListsRpc, listStatusesRpc, listTasksRpc,
+  clickUpSettings, fetchMediaRpc, listCommentsRpc, listListsRpc, listStatusesRpc, listTasksRpc, updateTaskStatusRpc,
   type ClickUpComment, type ClickUpList, type ClickUpStatus, type ClickUpTask,
 } from "../shared/clickup";
 
@@ -639,6 +639,80 @@ async function loadTasks(fetchPage: FetchPage, listId: string) {
   }
 }
 
+const statusCache = new Map<string, ClickUpStatus[]>();
+
+function StatusPicker({
+  task, listId, theme,
+}: { task: ClickUpTask; listId: string; theme: PluginScreenProps["theme"] }) {
+  const fetchStatuses = useRpc(listStatusesRpc);
+  const setStatus = useRpc(updateTaskStatusRpc);
+  const [options, setOptions] = useState<ClickUpStatus[]>(statusCache.get(listId) ?? []);
+  const [pending, setPending] = useState("");
+  const [error, setError] = useState("");
+
+  useEffect(() => {
+    if (!listId || statusCache.has(listId)) return;
+    let cancelled = false;
+    fetchStatuses({ listId })
+      .then((result) => {
+        statusCache.set(listId, result.statuses);
+        if (!cancelled) setOptions(result.statuses);
+      })
+      .catch((err) => !cancelled && setError(err instanceof Error ? err.message : "Unable to load statuses."));
+    return () => {
+      cancelled = true;
+    };
+  }, [listId]);
+
+  async function choose(name: string) {
+    if (pending || name === task.status) return;
+    setPending(name);
+    setError("");
+    try {
+      const result = await setStatus({ taskId: task.id, status: name });
+      const updated = { ...task, status: result.status, dateUpdated: String(Date.now()) };
+      patchCache({ tasks: taskCache.tasks.map((item) => (item.id === task.id ? updated : item)) });
+      if (viewState.selected?.id === task.id) patchView({ selected: updated });
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Unable to change the status.");
+    } finally {
+      setPending("");
+    }
+  }
+
+  if (options.length === 0 && !error) return null;
+  const { colors } = theme;
+  return (
+    <View style={{ gap: 8 }}>
+      <Text style={{ color: colors.foregroundMuted, fontSize: 11, fontWeight: "700", letterSpacing: 1 }}>CHANGE STATUS</Text>
+      <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
+        {options.map((option) => {
+          const active = option.name.toLowerCase() === task.status.toLowerCase();
+          const color = option.color || statusColor(option.name);
+          return (
+            <Pressable
+              key={option.name}
+              disabled={Boolean(pending)}
+              onPress={() => void choose(option.name)}
+              style={{
+                flexDirection: "row", alignItems: "center", gap: 6, paddingHorizontal: 12, paddingVertical: 6,
+                borderRadius: 999, borderWidth: 1, borderColor: active ? color : colors.border,
+                backgroundColor: active ? `${color}33` : colors.surface2, opacity: pending && pending !== option.name ? 0.5 : 1,
+              }}
+            >
+              <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: color }} />
+              <Text style={{ color: colors.foreground, fontSize: 12, fontWeight: active ? "700" : "500" }}>
+                {pending === option.name ? "Saving…" : option.name}
+              </Text>
+            </Pressable>
+          );
+        })}
+      </View>
+      {error ? <Text style={{ color: colors.statusDanger, fontSize: 12 }}>{error}</Text> : null}
+    </View>
+  );
+}
+
 export function TasksScreen({ theme }: PluginScreenProps) {
   const listTasks = useRpc(listTasksRpc);
   const settings = useSettings(clickUpSettings);
@@ -779,6 +853,7 @@ export function TasksScreen({ theme }: PluginScreenProps) {
                 <Badge label={`${selected.priority} priority`} color={priorityColor(selected.priority)} />
                 {due ? <Badge label={`Due ${due}`} color="#64748b" /> : null}
               </View>
+              <StatusPicker key={selected.id} task={selected} listId={listId} theme={theme} />
               {selected.url ? (
                 <View
                   style={{

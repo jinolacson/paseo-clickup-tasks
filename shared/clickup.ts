@@ -81,3 +81,9 @@ export const fetchMediaRpc = defineRpc({
   input: z.object({ url: z.string() }),
   output: z.object({ dataUrl: z.string() }),
 });
+
+export const updateTaskStatusRpc = defineRpc({
+  name: "clickup.task.set-status",
+  input: z.object({ taskId: z.string(), status: z.string() }),
+  output: z.object({ status: z.string() }),
+});

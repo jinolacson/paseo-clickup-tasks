@@ -1,6 +1,6 @@
 import type { RpcInput } from "@getpaseo/plugin";
 import type { PluginSettings } from "@getpaseo/plugin/server";
-import type { clickUpSettings, fetchMediaRpc, listCommentsRpc, listStatusesRpc, listTasksRpc } from "../shared/clickup";
+import type { clickUpSettings, fetchMediaRpc, listCommentsRpc, listStatusesRpc, listTasksRpc, updateTaskStatusRpc } from "../shared/clickup";
 
 export type SettingsStore = PluginSettings<(typeof clickUpSettings)["schema"]>;
 type Config = { token: string; listId: string };
@@ -30,16 +30,19 @@ async function getConfig(settings: SettingsStore): Promise<Config> {
   };
 }
 
-async function clickup<T>(token: string, path: string): Promise<T> {
+async function clickup<T>(token: string, path: string, init?: { method: string; body: unknown }): Promise<T> {
   if (!token) {
     throw new Error("ClickUp token is not set. Add it in the plugin's settings (gear icon).");
   }
 
   const response = await fetch(`https://api.clickup.com/api/v2${path}`, {
+    method: init?.method ?? "GET",
     headers: {
       Authorization: token,
       Accept: "application/json",
+      ...(init ? { "Content-Type": "application/json" } : {}),
     },
+    body: init ? JSON.stringify(init.body) : undefined,
     signal: AbortSignal.timeout(30_000),
   });
 
@@ -320,6 +323,15 @@ export async function listStatuses({ listId }: RpcInput<typeof listStatusesRpc>,
     .sort((a, b) => (a.orderindex ?? 0) - (b.orderindex ?? 0))
     .map((status) => ({ name: status.status, color: status.color ?? "" }));
   return { statuses };
+}
+
+export async function updateTaskStatus({ taskId, status }: RpcInput<typeof updateTaskStatusRpc>, settings: SettingsStore) {
+  const { token } = await getConfig(settings);
+  const task = await clickup<{ status?: { status?: string } }>(token, `/task/${encodeURIComponent(taskId)}`, {
+    method: "PUT",
+    body: { status },
+  });
+  return { status: task.status?.status ?? status };
 }
 
 const MAX_IMAGE_BYTES = 8 * 1024 * 1024;

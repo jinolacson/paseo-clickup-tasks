@@ -30,6 +30,10 @@ If `paseo` is not on your PATH, use the CLI bundled with the app: `/Applications
 
 After changing any plugin code, run `paseo plugin reload clickup-tasks`, then reload the Paseo window (Cmd+R). The client bundle is rebuilt only when the plugin reloads.
 
+## Changing a task's status
+
+Open a task and pick a status under **Change status**. The plugin updates the task in ClickUp (the only write it performs), so your token needs edit access to the list.
+
 ## First-time setup
 
 Open **ClickUp Tasks** in the sidebar. Until a list is chosen, a setup screen appears:
